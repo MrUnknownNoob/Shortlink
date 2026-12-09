@@ -1,0 +1,50 @@
+services:
+  redis:
+    image: redis:7-alpine
+    container_name: shortlink-redis
+    command: ["redis-server", "--appendonly", "yes"]   # persist writes to disk
+    volumes:
+      - redis-data:/data                                # survives container restarts
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
+    networks: [shortnet]
+
+  backend:
+    build: ./backend
+    image: shortlink-backend:1.0.0
+    container_name: shortlink-backend
+    environment:
+      - REDIS_URL=redis://redis:6379
+      - PORT=3000
+    depends_on:
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+    networks: [shortnet]
+
+  frontend:
+    build: ./frontend
+    image: shortlink-frontend:1.0.0
+    container_name: shortlink-frontend
+    ports:
+      - "${FRONTEND_PORT:-9317}:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+    # LIVE EDITING: edit these files, save, refresh the browser. No rebuild.
+    volumes:
+      - ./frontend/index.html:/usr/share/nginx/html/index.html:ro
+      - ./frontend/style.css:/usr/share/nginx/html/style.css:ro
+      - ./frontend/app.js:/usr/share/nginx/html/app.js:ro
+    restart: unless-stopped
+    networks: [shortnet]
+
+volumes:
+  redis-data:
+
+networks:
+  shortnet:

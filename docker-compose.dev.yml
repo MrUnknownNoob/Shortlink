@@ -1,0 +1,9 @@
+# Backend hot-reload + direct API access:
+#   docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build
+services:
+  backend:
+    command: ["node", "--watch", "src/server.js"]
+    volumes:
+      - ./backend/src:/app/src
+    ports:
+      - "${BACKEND_PORT:-4719}:3000"
