@@ -5,10 +5,13 @@ on:
     branches: ["main"]
   pull_request:
     branches: ["main"]
-  workflow_dispatch:        # lets you run it manually from the Actions tab
+  workflow_dispatch:
 
 permissions:
   contents: read
+
+env:
+  DOCKERHUB_USER: zabermahmudasif
 
 jobs:
   test:
@@ -27,15 +30,11 @@ jobs:
   build:
     needs: test
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      packages: write       # needed to push to GitHub Container Registry (ghcr.io)
     steps:
       - uses: actions/checkout@v4
 
-      # Registry names must be lowercase
       - name: Set image name
-        run: echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_ENV"
+        run: echo "IMAGE=${DOCKERHUB_USER}/shortlink" >> "$GITHUB_ENV"
 
       - name: Build all images
         run: docker compose build
@@ -52,21 +51,22 @@ jobs:
             -d '{"url":"https://example.com","code":"ci-test"}'
           code=$(curl -s -o /dev/null -w "%{http_code}" http://localhost:9317/r/ci-test)
           test "$code" = "302"
+
       - name: Show logs if something failed
         if: failure()
         run: docker compose logs
+
       - name: Stop stack
         if: always()
         run: docker compose down -v
 
-      # ---- Publish only when pushing to main (not on pull requests) ----
-      - name: Log in to GitHub Container Registry
+      # ---- Publish only on push to main / manual run (not on PRs) ----
+      - name: Log in to Docker Hub
         if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
         uses: docker/login-action@v3
         with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}   # built in, no setup needed
+          username: ${{ env.DOCKERHUB_USER }}
+          password: ${{ secrets.DOCKER }}
 
       - name: Push backend image
         if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
@@ -79,16 +79,3 @@ jobs:
         run: |
           docker build ./frontend -t $IMAGE-frontend:latest -t $IMAGE-frontend:${GITHUB_SHA::7}
           docker push --all-tags $IMAGE-frontend
-
-# ---------------------------------------------------------------
-# Want Docker Hub instead of GHCR?
-# 1. Repo > Settings > Secrets and variables > Actions, add:
-#      DOCKERHUB_USERNAME and DOCKERHUB_TOKEN (create the token in Docker Hub > Account settings > Security)
-# 2. Replace the login step with:
-#      - uses: docker/login-action@v3
-#        with:
-#          username: ${{ secrets.DOCKERHUB_USERNAME }}
-#          password: ${{ secrets.DOCKERHUB_TOKEN }}
-# 3. Replace the IMAGE line with:
-#      echo "IMAGE=${{ secrets.DOCKERHUB_USERNAME }}/shortlink" >> "$GITHUB_ENV"
-# ---------------------------------------------------------------
