@@ -1,11 +1,10 @@
-# Run Shortlink from the images published on Docker Hub. No source code or build needed:
+# Run Shortlink straight from Docker Hub. No source code, no build.
 #
-#   1. Put this file in an empty folder
-#   2. DOCKERHUB_USERNAME=<owner> docker compose -f docker-compose.hub.yml up -d
-#      (or create a .env file, see .env.example)
-#   3. Open http://localhost:9317
+#   docker compose -f docker-compose.hub.yml up -d
+#   open http://localhost:9317        (Cloud Shell: Web Preview, change port with FRONTEND_PORT=8080)
 #
-# Pin a version with TAG=sha-abc1234 or TAG=1.0.0 (default: latest)
+# Images: zabermahmudasif/shortlink:backend-latest and :frontend-latest
+# Pin a version:  TAG=<full commit sha> docker compose -f docker-compose.hub.yml up -d
 services:
   redis:
     image: redis:7-alpine
@@ -21,7 +20,7 @@ services:
     networks: [shortnet]
 
   backend:
-    image: ${DOCKERHUB_USERNAME:-YOUR_DOCKERHUB_USERNAME}/shortlink-backend:${TAG:-latest}
+    image: zabermahmudasif/shortlink:backend-${TAG:-latest}
     pull_policy: always
     environment:
       - REDIS_URL=redis://redis:6379
@@ -33,7 +32,7 @@ services:
     networks: [shortnet]
 
   frontend:
-    image: ${DOCKERHUB_USERNAME:-YOUR_DOCKERHUB_USERNAME}/shortlink-frontend:${TAG:-latest}
+    image: zabermahmudasif/shortlink:frontend-${TAG:-latest}
     pull_policy: always
     ports:
       - "${FRONTEND_PORT:-9317}:80"
