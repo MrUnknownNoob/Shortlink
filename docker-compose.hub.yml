@@ -1,0 +1,50 @@
+# Run Shortlink from the images published on Docker Hub. No source code or build needed:
+#
+#   1. Put this file in an empty folder
+#   2. DOCKERHUB_USERNAME=<owner> docker compose -f docker-compose.hub.yml up -d
+#      (or create a .env file, see .env.example)
+#   3. Open http://localhost:9317
+#
+# Pin a version with TAG=sha-abc1234 or TAG=1.0.0 (default: latest)
+services:
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
+    networks: [shortnet]
+
+  backend:
+    image: ${DOCKERHUB_USERNAME:-YOUR_DOCKERHUB_USERNAME}/shortlink-backend:${TAG:-latest}
+    pull_policy: always
+    environment:
+      - REDIS_URL=redis://redis:6379
+      - PORT=3000
+    depends_on:
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+    networks: [shortnet]
+
+  frontend:
+    image: ${DOCKERHUB_USERNAME:-YOUR_DOCKERHUB_USERNAME}/shortlink-frontend:${TAG:-latest}
+    pull_policy: always
+    ports:
+      - "${FRONTEND_PORT:-9317}:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+    networks: [shortnet]
+
+volumes:
+  redis-data:
+
+networks:
+  shortnet:

@@ -25,6 +25,35 @@ Open **http://localhost:9317**. Change ports: `cp .env.example .env` and edit.
 
 Firewall (Ubuntu): `sudo ufw allow 22/tcp && sudo ufw allow 9317/tcp && sudo ufw --force enable`
 
+## CI/CD: GitHub Actions to Docker Hub
+
+Every push to `main` runs `.github/workflows/ci-cd.yml`:
+
+```
+push to main ─► test (npm test) ─► smoke-test (compose up + curl) ─► publish to Docker Hub
+                                                                      ├─ <user>/shortlink-backend:latest, :sha-xxxxxxx
+                                                                      └─ <user>/shortlink-frontend:latest, :sha-xxxxxxx
+```
+
+Pull requests run the tests and smoke test only; they never publish.
+
+### One-time setup
+1. Create a Docker Hub access token: Docker Hub > Account Settings > Personal access tokens (Read & Write).
+2. In the GitHub repo: Settings > Secrets and variables > Actions > New repository secret:
+   - `DOCKERHUB_USERNAME`: your Docker Hub username
+   - `DOCKERHUB_TOKEN`: the token from step 1
+3. `git push` to `main`. Watch the run in the **Actions** tab.
+
+### Anyone, anywhere can now run it
+```bash
+# only needs Docker; no source code
+curl -O https://raw.githubusercontent.com/<github-user>/<repo>/main/docker-compose.hub.yml
+DOCKERHUB_USERNAME=<dockerhub-user> docker compose -f docker-compose.hub.yml up -d
+# open http://localhost:9317
+```
+Images are built for `linux/amd64` and `linux/arm64` (Intel/AMD, Apple Silicon, Raspberry Pi).
+Pin a version with `TAG=sha-abc1234` or release with a git tag like `v1.0.0` (publishes `:1.0.0`).
+
 ## Edit HTML/CSS live
 
 `index.html`, `style.css` and `app.js` are mounted into nginx. Edit, save, refresh. No rebuild.
